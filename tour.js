@@ -100,7 +100,8 @@
   say('.panel .callout .btn', '', { click: true, hold: 500, after: 500 });
   say('.panel .card .row .type', 'MNAR-Repair lists the MNAR edges. Repairing an attribute removes the edges that touch it.', { nth: 1, fy: 0.9 });
   say('#cost-job', 'The attendee sets a repair cost for each attribute.', { fy: 0.9 });
-  say('.panel .card .scroll table', 'At each iteration, it repairs the attribute with the largest ratio of removed edges to cost.', { fx: 0.3, fy: 0.6 });
+  // the text box stands above the table, so the whole table stays visible
+  say('.panel .card .scroll table', 'At each iteration, it repairs the attribute with the largest ratio of removed MNAR edges to cost.', { fx: 0.56, fy: 0.03, above: true });
   say('.panel .card .stats .stat', 'The repair set has cost 2, which is the minimum cost here.', { nth: 0, fy: 0.75 });
   say('.panel > .cols .card', 'After the repair, the remaining incomplete attributes are MAR.', { nth: 1, fx: 0.3, fy: 0.94 });
   say('[data-act=applyRepair]', 'The attendee applies the repair.', { click: true, hold: 1800 });

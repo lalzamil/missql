@@ -172,9 +172,12 @@ tr:last-child td { border-bottom: 0; }
 td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
 td.c, th.c { text-align: center; }
 td.nowrap { white-space: nowrap; }
-/* a heading over several columns, with the column names in the row under it */
-th.group { text-align: center; border-bottom-color: var(--line); padding-bottom: 4px; }
-thead tr + tr th { padding-top: 4px; }
+/* the iterations of MNAR-Repair: one column per iteration, one row per incomplete attribute */
+table.steps th { vertical-align: bottom; line-height: 1.5; }
+table.steps th .top { color: var(--ink); font-weight: 600; font-size: 13px; }
+table.steps td { vertical-align: top; }
+table.steps td .sub { color: var(--ink-3); font-size: 12px; }
+table.steps tr.outcome td { border-top: 1px solid var(--line-strong); }
 table.rel td { font-family: var(--font-mono); font-size: 12.5px; white-space: nowrap; }
 .null { color: var(--hot); font-weight: 500; }
 .hidden-value { color: var(--ink-3); margin-left: 6px; }

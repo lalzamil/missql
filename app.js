@@ -697,13 +697,24 @@
       const guarantee = hb.d > 1
         ? `Its total cost is at most ${hb.h.toFixed(2)} times the minimum here, since repairing an attribute removes at most ${hb.d} MNAR edges (${hb.h.toFixed(2)} = ${sum}).`
         : 'Its total cost is the minimum here, since repairing an attribute removes at most 1 MNAR edge.';
+      // The table has one column per iteration and one row per incomplete attribute, so the heading
+      // "removed MNAR edges / cost" stands right above the numbers that it describes.
+      const ratioCell = (st, a) => {
+        const row = st.table.find(x => x.y === a);
+        if (!row) return '<span class="no">repaired</span>';
+        const text = `${row.gain} / ${row.cost} = ${trim(row.eta)}`;
+        return a === st.chosen ? `<b>${text}</b>` : text;
+      };
       const toMinimum = g.total === best.total ? 'equal to the minimum' : `${(g.total / best.total).toFixed(2)} × the minimum`;
       mnar = `<div class="card"><h3>MNAR-Repair</h3>
         <p>${notFactorizableIn(name) ? 'Some incomplete attributes are not factorizable.' : 'Every incomplete attribute is factorizable, so no repair is needed. The algorithm is shown for illustration.'} An MNAR edge goes from an incomplete attribute to the missingness mechanism of an incomplete attribute. Repairing an attribute removes the MNAR edges that touch it. MNAR-Repair looks for a set of attributes of minimum total cost that removes all of them. At each iteration, it repairs the attribute with the largest ratio of removed MNAR edges to cost. ${guarantee}</p>
         <div class="row"><span class="hint">MNAR edges:</span>${edges.map(e => `<span class="type">${edgeText(e)}</span>`).join('')}</div>
         <div class="row"><span class="hint">Repair cost</span>${inc.map(a => `<label class="check" for="cost-${a}">${lab(name, a)}<input type="number" id="cost-${a}" data-bind="cost" data-arg="${a}" min="1" max="10" step="1" value="${state.costs[a]}"></label>`).join('')}</div>
-        <div class="scroll"><table><thead><tr><th rowspan="2">Iteration</th><th class="group" colspan="${inc.length}">Removed MNAR edges / cost for each attribute</th><th rowspan="2">Repaired attribute</th><th rowspan="2">Removed MNAR edges</th></tr><tr>${inc.map(a => `<th class="r">${lab(name, a)}</th>`).join('')}</tr></thead><tbody>${g.steps.map((st, i) =>
-          `<tr><td>${i + 1}</td>${inc.map(a => { const row = st.table.find(x => x.y === a); return `<td class="r nowrap">${row ? (a === st.chosen ? '<b>' : '') + row.gain + ' / ' + row.cost + ' = ' + trim(row.eta) + (a === st.chosen ? '</b>' : '') : '<span class="no">repaired</span>'}</td>`; }).join('')}<td><b>${lab(name, st.chosen)}</b></td><td>${st.removed.map(edgeText).join(', ')}</td></tr>`).join('')}</tbody></table></div>
+        <div class="scroll"><table class="steps"><thead><tr><th>Incomplete attribute</th>${g.steps.map((st, i) => `<th><span class="top">Iteration ${i + 1}</span><br>removed MNAR edges / cost</th>`).join('')}</tr></thead><tbody>
+          ${inc.map(a => `<tr><td>${lab(name, a)}</td>${g.steps.map(st => `<td class="nowrap">${ratioCell(st, a)}</td>`).join('')}</tr>`).join('')}
+          <tr class="outcome"><td>Attribute chosen to be repaired<br><span class="sub">it has the largest ratio</span></td>${g.steps.map(st => `<td><b>${lab(name, st.chosen)}</b></td>`).join('')}</tr>
+          <tr><td>Removed MNAR edges</td>${g.steps.map(st => `<td class="nowrap">${st.removed.map(edgeText).join('<br>')}</td>`).join('')}</tr>
+        </tbody></table></div>
         <div class="stats">
           <div class="stat"><span class="k">Repair set of MNAR-Repair</span><span class="v">${setOf(names(g.C))}</span><span class="d">total cost ${g.total}, ${toMinimum}</span></div>
           <div class="stat"><span class="k">Minimum total cost</span><span class="v">${best.total}</span><span class="d">${setOf(names(best.C))}, found by trying every set</span></div>        </div>
