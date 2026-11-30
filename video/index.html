@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MissQL Demo Video</title>
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  /* the colours and fonts of the demo (styles.css) */
+  :root {
+    --bg: #f3f5f9; --surface: #ffffff; --ink: #131722; --ink-2: #485064; --ink-3: #788196;
+    --line: #dde2eb; --accent: #2a5fd0;
+    --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #0e1116; --surface: #171b23; --ink: #edf0f5; --ink-2: #b9c0ce; --ink-3: #858ea3;
+      --line: #2a303c; --accent: #7ea6f5;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.5 var(--font-sans); }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 48px; }
+  .eyebrow { margin: 0; color: var(--ink-3); font: 500 11px/1.4 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; }
+  h1 { margin: 2px 0 0; font: 600 26px/1.25 var(--font-sans); }
+  .tagline { margin: 2px 0 20px; color: var(--ink-2); }
+  video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #0e1116; border: 1px solid var(--line); border-radius: 8px; }
+  .note { margin: 14px 0 0; color: var(--ink-2); }
+  .links { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 10px 0 0; padding: 0; list-style: none; }
+  a { color: var(--accent); text-decoration: none; font-weight: 500; }
+  a:hover, a:focus-visible { text-decoration: underline; }
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">Demonstration video</p>
+  <h1>MissQL</h1>
+  <p class="tagline">Causality-aware query answering on incomplete data</p>
+  <video controls playsinline preload="metadata" src="missql_demo.mp4">
+    Your browser does not play this video. <a href="missql_demo.mp4">Download the video</a>.
+  </video>
+  <p class="note">Under 5 minutes, without sound. A text box under the cursor explains each step.</p>
+  <ul class="links">
+    <li><a href="../">Open the demo</a></li>
+    <li><a href="../#tour">Play the same tour in the demo</a></li>
+    <li><a href="missql_demo.mp4" download>Download the video</a></li>
+  </ul>
+</main>
+</body>
+</html>

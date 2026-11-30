@@ -4,6 +4,8 @@ An interactive demonstration of causality-aware query answering on incomplete da
 
 **Open the demo:** https://lalzamil.github.io/missql/
 
+**Watch the video** (under 5 minutes, without sound): https://lalzamil.github.io/missql/video/
+
 The demo runs in the browser.
 It needs no server and no installation.
 All computation happens in the page.
@@ -40,4 +42,5 @@ Then open http://localhost:8765/.
 - `engine.js`: the relations, the m-graphs and the algorithms.
 - `app.js`: the screens.
 - `tour.js`: the guided tour.
+- `video/`: a recording of the guided tour and the page that plays it.
 - `fonts/`: IBM Plex Sans and IBM Plex Mono, licensed under the SIL Open Font License 1.1 (see `fonts/NOTICE.txt` and `fonts/OFL.txt`).
