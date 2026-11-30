@@ -6,7 +6,11 @@
 (function () {
   'use strict';
   const mode = location.hash.slice(1);
-  if (mode !== 'tour' && mode !== 'tour-capture') return;
+  if (mode !== 'tour' && mode !== 'tour-capture') {
+    // the tour starts when the page opens; adding #tour to the address of an open page opens the page again
+    window.addEventListener('hashchange', () => { if (location.hash === '#tour') location.reload(); });
+    return;
+  }
   document.documentElement.classList.add('touring');
 
   const READING = 0.95; // multiplies the time a text box stays on screen
@@ -216,7 +220,9 @@
   place();
   if (mode === 'tour') {
     let last = performance.now();
-    const tick = now => { if (!window.__tour.advance(Math.min(100, now - last))) { last = now; requestAnimationFrame(tick); } };
+    // when the tour ends, the page opens again without #tour, so the visitor can use the demo
+    const leave = () => { history.replaceState(null, '', location.pathname); location.reload(); };
+    const tick = now => { if (!window.__tour.advance(Math.min(100, now - last))) { last = now; requestAnimationFrame(tick); } else setTimeout(leave, 1500); };
     requestAnimationFrame(tick);
   }
 })();
