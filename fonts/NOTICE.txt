@@ -1,0 +1,16 @@
+Fonts in this folder
+====================
+
+IBM Plex Sans and IBM Plex Mono
+Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
+
+The fonts are licensed under the SIL Open Font License, Version 1.1.
+The licence text is in the file OFL.txt of this folder. It is also available
+at https://openfontlicense.org and in the font project,
+https://github.com/IBM/plex (file LICENSE.txt).
+
+The .woff2 files were downloaded unchanged from Google Fonts on 2026-11-28:
+  https://fonts.google.com/specimen/IBM+Plex+Sans
+  https://fonts.google.com/specimen/IBM+Plex+Mono
+Only the Latin and Greek parts that the demo uses are kept. fonts.css holds
+the rules that Google Fonts serves for them, with local file names.
