@@ -99,11 +99,11 @@
   say(ex('avg'), '', { click: true, hold: 300, after: 500 });
   say('.panel .callout', 'Job and income are non-factorizable, so their missing values cannot be estimated from the observed data.', { fx: 0.3, fy: 0.8 });
   say('.panel .callout .btn', '', { click: true, hold: 500, after: 500 });
-  say('#mnar-repair .part', 'MNAR-Repair looks for the attributes of minimum total cost that cover the red MNAR edges.', { fx: 0.3, fy: 0.98 });
-  say('#mnar-repair .stats .stat', 'Repairing job alone is enough. It costs 1, which is the minimum.', { nth: 0, fy: 0.75 });
+  say('#mnar-repair .part', 'MNAR-Repair looks for the attributes of minimum total cost that cover these MNAR edges.', { fx: 0.3, fy: 0.98 });
+  say('#mnar-repair .why', 'Repairing job or income is enough. Job costs less, so it is selected.', { fx: 0.3, fy: 0.9 });
   say('#cost-job', 'The attendee sets the repair costs. If job costs 3, the repair set changes to income.', { value: '3', fy: 0.9, after: 3000 });
   say('#cost-job', '', { value: '1', hold: 200, after: 600 });
-  say('#repair-graphs .card', 'After the repair, all remaining incomplete attributes are factorizable.', { nth: 1, fx: 0.3, fy: 0.9 });
+  say('#repair-graphs .card', 'After repairing job, income is factorizable.', { nth: 1, fx: 0.3, fy: 0.9 });
   say('[data-act=applyRepair]', '', { click: true, hold: 700 });
   say('.callout [data-act=tab][data-arg=query]', '', { click: true, hold: 500, after: 500 });
   say('.panel .stats .stat', 'Now CADE returns $154.1K. SQL semantics returns $107.1K, and the true answer is $161K.', { nth: 2, fy: 0.75 });

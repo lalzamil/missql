@@ -122,7 +122,7 @@ input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px;
 .mgraph .rlabel { fill: var(--ink-2); }
 .mgraph .dep { stroke: var(--ink-3); stroke-width: 1.4; fill: none; }
 .mgraph .cause { stroke: var(--accent); stroke-width: 1.8; fill: none; }
-.mgraph .cause.hot { stroke: var(--hot); stroke-width: 2.2; }
+.mgraph .cause.hot { stroke-width: 3.4; }
 .mgraph .gone { opacity: 0.18; }
 .mgraph .node { stroke: var(--ink); stroke-width: 1.4; }
 .mgraph .rnode { fill: var(--surface); stroke: var(--ink-2); stroke-width: 1.3; }
@@ -133,6 +133,7 @@ input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px;
 .dot.MCAR { background: var(--mcar); } .dot.MAR { background: var(--mar); } .dot.MNAR { background: var(--mnar); } .dot.complete { background: var(--surface); }
 .key-line { width: 18px; height: 0; border-top: 2px solid var(--ink-3); display: inline-block; flex: none; }
 .key-line.cause { border-color: var(--accent); }
+.key-line.hot { border-top-width: 4px; }
 .key-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
 .key-dot.cade { background: var(--cade); } .key-dot.sql { background: var(--sql); } .key-dot.soft { background: var(--cade-soft); }
 .key-tick { width: 3px; height: 14px; background: var(--ink); display: inline-block; flex: none; }
