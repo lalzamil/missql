@@ -1,9 +1,9 @@
 /* Engine of the demo for "Causality-Aware Query Answering on Incomplete Data".
 
-   It builds two example relations, injects missing values according to an
+   It builds the relations of a dataset, injects missing values according to an
    m-graph per relation, and runs the methods of the paper on the incomplete
-   relations: factorization (Section 4), CADE (Section 5), CADE-Bool
-   (Section 6), CAMC (Section 7), MNAR-Repair and MAR-Repair (Section 8).
+   relations: learning of the m-graph, factorization, CADE for aggregation and
+   non-aggregation queries, CAMC, MNAR-Repair and MAR-Repair.
 
    The complete relations are kept only to inject the missing values and to
    report the ground truth. No method reads a value that is missing. */
@@ -14,51 +14,131 @@
   'use strict';
 
   // ---------------------------------------------------------------- schema
+  /* Every relation of the demo has three categorical attributes and one numeric
+     attribute. The engine calls them education, job, skills and income in every
+     dataset; NAMES gives the names of the current dataset. DOMAIN, INCOME_EDGES,
+     NAMES, UNIT, RELATIONS and CAUSE_WEIGHT describe the current dataset. */
   const ATTRS = ['education', 'job', 'skills', 'income'];
-  const INCOME_EDGES = [50, 100, 200, 400, 800]; // in thousands of dollars
-  const DOMAIN = {
-    education: ['Undergrad', 'Grad'],
-    job: ['Assistant', 'Consultant', 'Executive'],
-    skills: ['Basic', 'Expert'],
-    // the numeric attribute is continuous; these intervals are used when it is
-    // in a separating set or in a selection condition
-    income: ['< 50K', '50K to 100K', '100K to 200K', '200K to 400K', '400K to 800K', '800K or more'],
-  };
+  const DOMAIN = {}, INCOME_EDGES = [], NAMES = {}, UNIT = {}, RELATIONS = {}, CAUSE_WEIGHT = {};
   // dependencies between the attributes (black edges of the m-graph), as in Figure 1 of the paper
   const DATA_EDGES = [['job', 'income'], ['job', 'skills'], ['education', 'skills'], ['education', 'income']];
   // the dependencies that an m-graph of the demo may contain; each goes forward in the order of ATTRS
   const DEP_OPTIONS = [['education', 'job'], ['education', 'skills'], ['education', 'income'], ['job', 'skills'], ['job', 'income'], ['skills', 'income']];
 
-  /* The two example relations have the same four attributes. The numeric
-     attribute is called income in Jobs and salary in Offers; the engine uses
-     the key 'income' for both. pExpert and median are indexed by job, then education.
-     pJobBy (indexed by education) is used when job depends on education, and
-     skillShift when the numeric attribute depends on skills. */
-  const RELATIONS = {
-    Jobs: {
-      table: 'Jobs', value: 'income', about: 'one tuple per employee', shift: 0,
-      pGrad: 0.4, pJob: [0.45, 0.37, 0.18],
-      pJobBy: [[0.55, 0.35, 0.10], [0.30, 0.40, 0.30]], skillShift: [0.85, 1.2],
-      pExpert: [[0.2, 0.4], [0.45, 0.7], [0.6, 0.85]],
-      median: [[38, 55], [80, 125], [380, 700]], spread: [0.28, 0.28, 0.36],
+  /* The datasets. The relations of a dataset have the same attributes, except that
+     the numeric attribute has its own name (value) in each relation.
+     edges: the intervals of the numeric attribute, used when it is in a separating
+     set or in a selection condition.
+     pExpert and median are indexed by job, then education. pJobBy (indexed by
+     education) is used when job depends on education, and skillShift when the
+     numeric attribute depends on skills. round: [limit, step] pairs.
+     weights: when an attribute is a cause of missingness, a value with a larger
+     weight makes the value more likely to be missing. */
+  const DATASETS = {
+    jobs: {
+      label: 'Jobs and Offers', origin: 'synthetic',
+      names: { education: 'education', job: 'job', skills: 'skills' },
+      unit: { pre: '$', post: 'K', note: 'income and salary are stored in thousands of dollars.' },
+      domain: { education: ['Undergrad', 'Grad'], job: ['Assistant', 'Consultant', 'Executive'], skills: ['Basic', 'Expert'] },
+      edges: [50, 100, 200, 400, 800],
+      weights: { education: [0.35, 1.975], job: [0.4, 0.8, 2.6], skills: [0.55, 1.6], income: [0.3, 0.45, 0.8, 1.5, 2.3, 3.0] },
+      relations: {
+        Jobs: {
+          table: 'Jobs', value: 'income', about: 'one tuple per employee', shift: 0,
+          pGrad: 0.4, pJob: [0.45, 0.37, 0.18],
+          pJobBy: [[0.55, 0.35, 0.10], [0.30, 0.40, 0.30]], skillShift: [0.85, 1.2],
+          pExpert: [[0.2, 0.4], [0.45, 0.7], [0.6, 0.85]],
+          median: [[38, 55], [80, 125], [380, 700]], spread: [0.28, 0.28, 0.36],
+          round: [[200, 5], [Infinity, 25]], min: 15, max: Infinity,
+        },
+        Offers: {
+          table: 'Offers', value: 'salary', about: 'one tuple per job offer', shift: 7777,
+          pGrad: 0.5, pJob: [0.35, 0.45, 0.20],
+          pJobBy: [[0.45, 0.45, 0.10], [0.25, 0.45, 0.30]], skillShift: [0.88, 1.15],
+          pExpert: [[0.3, 0.5], [0.5, 0.75], [0.7, 0.9]],
+          median: [[42, 60], [90, 135], [420, 760]], spread: [0.25, 0.25, 0.34],
+          round: [[200, 5], [Infinity, 25]], min: 15, max: Infinity,
+        },
+      },
+      examples: {
+        avg: 'Average income', byedu: 'Average income by education', expert: 'Average income of experts', count: 'Number of experts',
+        join: 'Average salary of the offers that match an employee', max: 'Top income of undergraduates', who: 'Who earns 800K or more?',
+        lower: 'High earners with a matching 800K offer', except: 'Profiles with a 400K income and no 800K offer',
+      },
     },
-    Offers: {
-      table: 'Offers', value: 'salary', about: 'one tuple per job offer', shift: 7777,
-      pGrad: 0.5, pJob: [0.35, 0.45, 0.20],
-      pJobBy: [[0.45, 0.45, 0.10], [0.25, 0.45, 0.30]], skillShift: [0.88, 1.15],
-      pExpert: [[0.3, 0.5], [0.5, 0.75], [0.7, 0.9]],
-      median: [[42, 60], [90, 135], [420, 760]], spread: [0.25, 0.25, 0.34],
+    hospital: {
+      label: 'Patients and Claims', origin: 'synthetic',
+      names: { education: 'smoker', job: 'condition', skills: 'surgery' },
+      unit: { pre: '$', post: 'K', note: 'charges and payment are stored in thousands of dollars.' },
+      domain: { education: ['No', 'Yes'], job: ['Mild', 'Moderate', 'Severe'], skills: ['No', 'Yes'] },
+      edges: [5, 10, 20, 40, 80],
+      weights: { education: [0.6, 1.8], job: [0.4, 0.9, 2.5], skills: [0.5, 1.8], income: [0.3, 0.5, 0.8, 1.4, 2.2, 3.0] },
+      relations: {
+        Patients: {
+          table: 'Patients', value: 'charges', about: 'one tuple per patient', shift: 3131,
+          pGrad: 0.3, pJob: [0.5, 0.32, 0.18],
+          pJobBy: [[0.56, 0.31, 0.13], [0.36, 0.34, 0.30]], skillShift: [0.8, 1.35],
+          pExpert: [[0.08, 0.14], [0.3, 0.42], [0.62, 0.78]],
+          median: [[4, 5.5], [12, 17], [48, 72]], spread: [0.35, 0.35, 0.4],
+          round: [[20, 0.5], [Infinity, 1]], min: 1, max: Infinity,
+        },
+        Claims: {
+          table: 'Claims', value: 'payment', about: 'one tuple per insurance claim', shift: 9091,
+          pGrad: 0.35, pJob: [0.4, 0.38, 0.22],
+          pJobBy: [[0.46, 0.37, 0.17], [0.29, 0.39, 0.32]], skillShift: [0.82, 1.3],
+          pExpert: [[0.1, 0.16], [0.35, 0.45], [0.65, 0.8]],
+          median: [[3, 4], [9, 13], [38, 58]], spread: [0.3, 0.32, 0.38],
+          round: [[20, 0.5], [Infinity, 1]], min: 1, max: Infinity,
+        },
+      },
+      examples: {
+        avg: 'Average charges', byedu: 'Average charges by smoker', expert: 'Average charges of surgery patients', count: 'Number of surgery patients',
+        join: 'Average payment of the claims that match a patient', max: 'Largest charges of a non-smoker', who: 'Who is charged 80K or more?',
+        lower: 'Charges of 80K or more with a matching 80K payment', except: 'Profiles with 40K charges and no 80K payment',
+      },
+    },
+    school: {
+      label: 'Students and Applicants', origin: 'synthetic',
+      names: { education: 'scholarship', job: 'program', skills: 'tutoring' },
+      unit: { pre: '', post: '', note: 'score and test_score are between 0 and 100.' },
+      domain: { education: ['No', 'Yes'], job: ['Arts', 'Science', 'Engineering'], skills: ['No', 'Yes'] },
+      edges: [50, 60, 70, 80, 90],
+      weights: { education: [0.5, 1.8], job: [0.5, 0.9, 2.2], skills: [0.6, 1.6], income: [0.3, 0.5, 0.8, 1.3, 1.9, 2.6] },
+      relations: {
+        Students: {
+          table: 'Students', value: 'score', about: 'one tuple per student', shift: 5557,
+          pGrad: 0.35, pJob: [0.4, 0.35, 0.25],
+          pJobBy: [[0.46, 0.34, 0.20], [0.29, 0.37, 0.34]], skillShift: [0.96, 1.05],
+          pExpert: [[0.2, 0.3], [0.35, 0.5], [0.5, 0.65]],
+          median: [[52, 62], [63, 73], [76, 86]], spread: [0.14, 0.12, 0.1],
+          round: [[Infinity, 1]], min: 0, max: 100,
+        },
+        Applicants: {
+          table: 'Applicants', value: 'test_score', about: 'one tuple per applicant', shift: 6449,
+          pGrad: 0.25, pJob: [0.35, 0.35, 0.30],
+          pJobBy: [[0.4, 0.35, 0.25], [0.2, 0.35, 0.45]], skillShift: [0.95, 1.06],
+          pExpert: [[0.25, 0.35], [0.4, 0.5], [0.5, 0.6]],
+          median: [[48, 58], [60, 69], [72, 82]], spread: [0.15, 0.13, 0.11],
+          round: [[Infinity, 1]], min: 0, max: 100,
+        },
+      },
+      examples: {
+        avg: 'Average score', byedu: 'Average score by scholarship', expert: 'Average score of tutored students', count: 'Number of tutored students',
+        join: 'Average test_score of the applicants that match a student', max: 'Top score without a scholarship', who: 'Who has a score of 90 or more?',
+        lower: 'Scores of 90 or more with a matching applicant', except: 'Profiles with a score of 80 and no applicant with 90',
+      },
     },
   };
-
-  // When attribute X is a cause of missingness, a value of X with a larger
-  // weight makes the value more likely to be missing.
-  const CAUSE_WEIGHT = {
-    education: [0.35, 1.975],
-    job: [0.4, 0.8, 2.6],
-    skills: [0.55, 1.6],
-    income: [0.3, 0.45, 0.8, 1.5, 2.3, 3.0],
-  };
+  const intervals = (edges, post) => ['< ' + edges[0] + post].concat(edges.slice(1).map((e, k) => edges[k] + post + ' to ' + e + post), [edges[edges.length - 1] + post + ' or more']);
+  function refill(target, source) { Object.keys(target).forEach(k => { delete target[k]; }); Object.assign(target, source); }
+  // makes a dataset the current one
+  function useDataset(d) {
+    refill(DOMAIN, d.domain); DOMAIN.income = intervals(d.edges, d.unit.post);
+    INCOME_EDGES.length = 0; d.edges.forEach(e => INCOME_EDGES.push(e));
+    refill(NAMES, d.names); refill(UNIT, d.unit); refill(RELATIONS, d.relations); refill(CAUSE_WEIGHT, d.weights);
+    return d;
+  }
+  useDataset(DATASETS.jobs);
 
   // m-graphs offered as starting points; the first three are those of Figure 1
   const PRESETS = {
@@ -284,11 +364,11 @@
   /* A random m-graph: random dependencies, random incomplete attributes and
      random causes of missingness. It is drawn again until the attributes are
      factorizable for every query of the demo, so no repair is needed. */
-  function randomMg(seed) {
+  function randomMg(seed, depsIn) {
     const r = rng(seed);
     const sets = subsets(ATTRS).filter(s => s.length);
     for (let tries = 0; tries < 400; tries++) {
-      const deps = DEP_OPTIONS.filter(() => r() < 0.55);
+      const deps = depsIn || DEP_OPTIONS.filter(() => r() < 0.55);
       const incomplete = {}, causes = {};
       ATTRS.forEach(a => { incomplete[a] = r() < 0.7; });
       ATTRS.forEach(y => { causes[y] = ATTRS.filter(x => x !== y && r() < 0.3); });
@@ -306,7 +386,8 @@
      an attribute depends only on its parents. When a dependency is absent,
      the table of the attribute is averaged over the absent parent. */
   function generate(seed, N, relName, depsIn) {
-    const rel = RELATIONS[relName || 'Jobs'], deps = depsIn || DATA_EDGES;
+    const rel = RELATIONS[relName || Object.keys(RELATIONS)[0]], deps = depsIn || DATA_EDGES;
+    if (rel.rows) return fromRows(seed, N, rel);
     const has = (u, v) => deps.some(e => e[0] === u && e[1] === v);
     const eJ = has('education', 'job'), eS = has('education', 'skills'), eI = has('education', 'income');
     const jS = has('job', 'skills'), jI = has('job', 'income'), sI = has('skills', 'income');
@@ -334,13 +415,16 @@
       const j = u < pj[0] ? 0 : (u < pj[0] + pj[1] ? 1 : 2);
       const s = r() < pExpert[j][e] ? 1 : 0;
       let v = median[j][e] * (sI ? rel.skillShift[s] : 1) * Math.exp(spread[j] * gauss(r));
-      v = v < 200 ? Math.round(v / 5) * 5 : Math.round(v / 25) * 25; // pay grades
-      if (v < 15) v = 15;
+      const grade = rel.round.find(g => v < g[0])[1]; // pay grades
+      v = Math.min(rel.max, Math.max(rel.min, Math.round(v / grade) * grade));
       code.education[i] = e; code.job[i] = j; code.skills[i] = s;
       income[i] = v; code.income[i] = incomeBin(v);
     }
-    // one random draw per cell decides whether the cell is missing, so a
-    // change of the m-graph or of the rate moves as few cells as possible
+    return Object.assign({ N, seed, rel: rel.table, code, income }, cellDraws(base, N));
+  }
+  // one random draw per cell decides whether the cell is missing, so a
+  // change of the m-graph or of the rate moves as few cells as possible
+  function cellDraws(base, N) {
     const U = {}, G = {};
     ATTRS.forEach((a, k) => {
       const ru = rng(base * 31 + 101 + k);
@@ -348,7 +432,96 @@
       for (let i = 0; i < N; i++) { u[i] = ru(); g[i] = ru(); }
       U[a] = u; G[a] = g;
     });
-    return { N, seed, rel: rel.table, code, income, U, G };
+    return { U, G };
+  }
+
+  // ------------------------------------------------------- relations from a file
+  // text of a CSV file -> { header, rows }
+  function parseCsv(text) {
+    const rows = [];
+    let row = [], cell = '', quoted = false;
+    const s = text.replace(/^\uFEFF/, '');
+    for (let i = 0; i <= s.length; i++) {
+      const c = i < s.length ? s[i] : '\n';
+      if (quoted) {
+        if (c === '"' && s[i + 1] === '"') { cell += '"'; i++; }
+        else if (c === '"') quoted = false;
+        else cell += c;
+      } else if (c === '"' && cell === '') quoted = true;
+      else if (c === ',') { row.push(cell.trim()); cell = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (cell !== '' || row.length) { row.push(cell.trim()); rows.push(row); }
+        row = []; cell = '';
+      } else cell += c;
+    }
+    const header = rows.shift() || [];
+    return { header, rows: rows.filter(r => r.length === header.length) };
+  }
+  const isNull = v => v === '' || /^(na|n\/a|nan|null|none|\?)$/i.test(v);
+  const isNumber = v => v !== '' && isFinite(+v);
+  // the columns of a file that can be used: numeric columns and columns with few values
+  function fileColumns(csv) {
+    return csv.header.map((name, k) => {
+      const seen = new Set();
+      let numeric = true, filled = 0;
+      for (const r of csv.rows) {
+        if (isNull(r[k])) continue;
+        filled++; if (seen.size <= 5000) seen.add(r[k]);
+        if (numeric && !isNumber(r[k])) numeric = false;
+      }
+      return { k, name, distinct: seen.size, numeric: numeric && filled > 0, usable: filled > 0 };
+    });
+  }
+  /* A dataset with one relation from a file: cat = three columns used as
+     categories (at most 6 values each; the other values become "other"), num =
+     the numeric column. The tuples with a missing value in these columns are left
+     out, so the relation is complete before the demo injects missing values. */
+  function fileDataset(csv, fileName, cat, num) {
+    const idName = v => (v.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'column').replace(/^(\d)/, 'c$1');
+    const cols = cat.concat([num]), kept = csv.rows.filter(r => cols.every(k => !isNull(r[k])) && isNumber(r[num]));
+    if (kept.length < 200) return { error: 'The file has ' + kept.length + ' tuples without missing values in these columns. The demo needs at least 200.' };
+    const values = Float64Array.from(kept, r => +r[num]), sorted = Float64Array.from(values).sort();
+    const edges = [];
+    for (let k = 1; k < 6; k++) { const e = +sorted[Math.floor(k * sorted.length / 6)].toPrecision(4); if (e > sorted[0] && !edges.includes(e)) edges.push(e); }
+    if (edges.length < 2) return { error: 'The numeric column has too few different values.' };
+    const slots = ['education', 'job', 'skills'], domain = {}, weights = {}, names = {}, code = {};
+    slots.forEach((a, j) => {
+      const count = new Map();
+      kept.forEach(r => count.set(r[cat[j]], (count.get(r[cat[j]]) || 0) + 1));
+      let top = Array.from(count.keys()).sort((x, y) => count.get(y) - count.get(x));
+      const rest = top.length > 6; if (rest) top = top.slice(0, 5);
+      top.sort((x, y) => (isNumber(x) && isNumber(y) ? x - y : (x < y ? -1 : 1)));
+      if (rest) top.push('other');
+      const at = new Map(top.map((v, k) => [v, k])), c = new Uint8Array(kept.length), sum = top.map(() => 0), cnt = top.map(() => 0);
+      kept.forEach((r, i) => { const v = at.has(r[cat[j]]) ? at.get(r[cat[j]]) : top.length - 1; c[i] = v; sum[v] += values[i]; cnt[v]++; });
+      // when the attribute is a cause, the groups with larger values lose more values
+      const order = top.map((_, k) => k).sort((x, y) => sum[x] / cnt[x] - sum[y] / cnt[y]);
+      domain[a] = top; code[a] = c; names[a] = idName(csv.header[cat[j]]);
+      weights[a] = top.map((_, k) => 0.4 * Math.pow(6, top.length > 1 ? order.indexOf(k) / (top.length - 1) : 0));
+    });
+    weights.income = edges.concat([0]).map((_, k) => 0.4 * Math.pow(6, k / edges.length));
+    const table = idName(fileName.replace(/\.[^.]*$/, '')), value = idName(csv.header[num]);
+    const taken = new Set([value]);
+    slots.forEach(a => { while (taken.has(names[a])) names[a] += '_2'; taken.add(names[a]); });
+    return {
+      label: fileName, origin: 'file', names, domain, edges, weights, unit: { pre: '', post: '', note: '' },
+      left: csv.rows.length - kept.length,
+      relations: { [table]: { table, value, about: 'one tuple per row of the file', shift: 0, rows: { code, values } } },
+    };
+  }
+  // the tuples of a file in a random order, at most N of them
+  function fromRows(seed, N, rel) {
+    const total = rel.rows.values.length, M = Math.min(N, total), r = rng(seed * 1009 + 17);
+    const order = Array.from({ length: total }, (_, i) => i);
+    for (let i = 0; i < M; i++) { const j = i + Math.floor(r() * (total - i)), t = order[i]; order[i] = order[j]; order[j] = t; }
+    const code = {}, income = new Float64Array(M);
+    ATTRS.forEach(a => { code[a] = new Uint8Array(M); });
+    for (let i = 0; i < M; i++) {
+      const k = order[i];
+      code.education[i] = rel.rows.code.education[k]; code.job[i] = rel.rows.code.job[k]; code.skills[i] = rel.rows.code.skills[k];
+      income[i] = rel.rows.values[k]; code.income[i] = incomeBin(income[i]);
+    }
+    return Object.assign({ N: M, seed, rel: rel.table, code, income }, cellDraws(seed * 1009 + rel.shift, M));
   }
 
   /* Injects missing values following the m-graph. The probability that t.Y is
@@ -401,13 +574,137 @@
     occ.forEach(c => { sumTk2 += c * c; if (c > 1) shared++; });
     return { perAttr, cells, symbols: occ.size, sumTk2, shared };
   }
-  // true if a null symbol of these attributes occurs in two tuples (Assumption 2 fails)
+  // true if a null symbol of these attributes occurs in two tuples
   function sharedNulls(ds, n, attrs) {
     for (const a of attrs) {
       const seen = new Set();
       for (let i = 0; i < n; i++) if (ds.miss[a][i]) { const k = ds.sym[a][i]; if (seen.has(k)) return true; seen.add(k); }
     }
     return false;
+  }
+
+  // ------------------------------------------------- learning of the m-graph
+  // upper tail of the chi-square distribution with df degrees of freedom
+  function chiTail(x, df) {
+    if (!(x > 0)) return 1;
+    const a = df / 2, z = x / 2;
+    let g = 0; // logarithm of the gamma function
+    { const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.001208650973866179, -0.000005395239384953];
+      let y = a, t = a + 5.5, sum = 1.000000000190015; t -= (a + 0.5) * Math.log(t);
+      for (const k of c) sum += k / ++y;
+      g = -t + Math.log(2.5066282746310005 * sum / a); }
+    if (z < a + 1) {
+      let term = 1 / a, sum = term;
+      for (let k = 1; k < 500; k++) { term *= z / (a + k); sum += term; if (term < sum * 1e-14) break; }
+      return Math.max(0, 1 - sum * Math.exp(-z + a * Math.log(z) - g));
+    }
+    let b = z + 1 - a, c = 1e300, d = 1 / b, h = d;
+    for (let k = 1; k < 500; k++) {
+      const an = -k * (k - a); b += 2;
+      d = an * d + b; if (Math.abs(d) < 1e-300) d = 1e-300;
+      c = b + an / c; if (Math.abs(c) < 1e-300) c = 1e-300;
+      d = 1 / d; const m = d * c; h *= m;
+      if (Math.abs(m - 1) < 1e-14) break;
+    }
+    return Math.exp(-z + a * Math.log(z) - g) * h;
+  }
+  /* Conditional independence test (G-test) of x and y given S on the tuples in
+     which the attributes of the test are observed (test-wise deletion). x is an
+     attribute or the missingness mechanism of an attribute ('R_job'). causes: the
+     causes of missingness found so far; when given, the observed tuples are
+     weighted so that they represent all tuples. Returns the p-value. */
+  function independence(ds, n, x, y, S, causes) {
+    const mech = x.slice(0, 2) === 'R_' ? x.slice(2) : null, need = uniq((mech ? [y] : [x, y]).concat(S));
+    const factors = [];
+    if (causes) { // the attributes of the test, their causes, the causes of these, and so on
+      for (let k = 0; k < need.length; k++) {
+        const pa = causes[need[k]];
+        if (!pa || !pa.length) continue;
+        factors.push(need[k]); pa.forEach(p => { if (!need.includes(p)) need.push(p); });
+      }
+    }
+    const rate = factors.map(v => { // probability that v is observed, for each value of its causes
+      const tab = new Map(), pa = causes[v];
+      for (let i = 0; i < n; i++) {
+        if (pa.some(p => ds.miss[p][i])) continue;
+        const k = pa.map(p => ds.code[p][i]).join('|'); let c = tab.get(k); if (!c) tab.set(k, c = [0, 0]);
+        c[0]++; if (!ds.miss[v][i]) c[1]++;
+      }
+      return tab;
+    });
+    const dx = mech ? 2 : DOMAIN[x].length, dy = DOMAIN[y].length, strata = new Map();
+    let sw = 0, sw2 = 0;
+    for (let i = 0; i < n; i++) {
+      if (need.some(a => ds.miss[a][i])) continue;
+      let w = 1;
+      factors.forEach((v, k) => { const c = rate[k].get(causes[v].map(p => ds.code[p][i]).join('|')); w *= c[0] / c[1]; });
+      const key = S.map(a => ds.code[a][i]).join('|');
+      let t = strata.get(key); if (!t) strata.set(key, t = new Float64Array(dx * dy));
+      t[(mech ? ds.miss[mech][i] : ds.code[x][i]) * dy + ds.code[y][i]] += w;
+      sw += w; sw2 += w * w;
+    }
+    if (!sw) return 1;
+    const scale = sw / sw2; // the weighted tuples count as (sum of weights)^2 / (sum of squared weights) tuples
+    let g = 0, df = 0;
+    strata.forEach(t => {
+      const r = new Float64Array(dx), c = new Float64Array(dy);
+      let tot = 0;
+      for (let a = 0; a < dx; a++) for (let b = 0; b < dy; b++) { r[a] += t[a * dy + b]; c[b] += t[a * dy + b]; tot += t[a * dy + b]; }
+      const nr = r.filter(v => v > 0).length, nc = c.filter(v => v > 0).length;
+      if (nr < 2 || nc < 2) return;
+      df += (nr - 1) * (nc - 1);
+      for (let a = 0; a < dx; a++) for (let b = 0; b < dy; b++) { const o = t[a * dy + b]; if (o > 0) g += 2 * scale * o * Math.log(o * tot / (r[a] * c[b])); }
+    });
+    return df ? chiTail(g, df) : 1;
+  }
+  /* Learns the m-graph from the incomplete relation with the steps of MVPC
+     (Tu et al. 2019) for discrete attributes; the numeric attribute is used
+     through its intervals.
+     1. Causes of missingness: an edge A -> R_Y stays if A and R_Y are dependent
+        given every set of the other candidate causes.
+     2. Dependencies: an edge between two attributes stays if they are dependent
+        given every set of their neighbours, on the observed tuples.
+     3. The dependencies that are left are tested again on weighted tuples, since
+        deleting tuples can create dependencies.
+     4. The dependencies are directed in the order of the attributes.
+     No missing value is read. */
+  function learnMg(ds, n, alpha) {
+    const level = alpha || 0.01, incomplete = {}, causes = {};
+    ATTRS.forEach(a => { incomplete[a] = ds.mg.incomplete[a]; });
+    const search = (candidates, test, maxSize) => { // removes a candidate when some set of the others separates it
+      let left = candidates.slice();
+      for (let size = 0; size <= maxSize; size++) {
+        const now = left.slice();
+        left = left.filter(a => !subsets(now.filter(b => b !== a)).some(S => S.length === size && test(a, S) > level));
+      }
+      return left;
+    };
+    ATTRS.filter(y => incomplete[y]).forEach(y => {
+      causes[y] = search(ATTRS.filter(a => a !== y), (a, S) => independence(ds, n, 'R_' + y, a, S), 3);
+    });
+    const prune = (pairs, weighted) => {
+      let left = pairs.slice();
+      for (let size = 0; size <= 2; size++) {
+        const now = left.slice(), near = (a, b) => uniq([].concat.apply([], now.filter(e => e.includes(a)).map(e => e.filter(v => v !== a)))).filter(v => v !== b);
+        left = left.filter(([a, b]) => {
+          const sets = subsets(near(a, b)).concat(subsets(near(b, a))).filter(S => S.length === size);
+          return !sets.some(S => independence(ds, n, a, b, S, weighted ? causes : null) > level);
+        });
+      }
+      return left;
+    };
+    const deps = prune(prune(DEP_OPTIONS.map(e => e.slice()), false), true);
+    return cloneMg({ incomplete, causes, deps });
+  }
+  // compares the edges of a learned m-graph with those of the m-graph that generated the missing values
+  function compareMg(learned, given) {
+    const edges = mg => ({
+      cause: [].concat.apply([], ATTRS.filter(y => mg.incomplete[y]).map(y => mg.causes[y].map(x => x + '>R_' + y))),
+      dep: mg.deps.map(e => e.join('>')),
+    });
+    const a = edges(learned), b = edges(given), out = {};
+    ['cause', 'dep'].forEach(k => { out[k] = { found: b[k].filter(e => a[k].includes(e)), missed: b[k].filter(e => !a[k].includes(e)), extra: a[k].filter(e => !b[k].includes(e)) }; });
+    return out;
   }
 
   // ------------------------------------------------------------ conditions
@@ -418,7 +715,7 @@
   }
   function predText(p, valueName) {
     if (p.attr === 'income') return (valueName || 'income') + ' ' + p.op + ' ' + INCOME_EDGES[p.value];
-    return p.attr + " = '" + DOMAIN[p.attr][p.value] + "'";
+    return p.attr + " = '" + DOMAIN[p.attr][p.value].replace(/'/g, "''") + "'";
   }
   function holdsOnComplete(ds, theta, i) {
     for (const p of theta) if (!predHolds(p, ds.code[p.attr][i])) return false;
@@ -479,7 +776,7 @@
     return { probs, used: Math.min.apply(null, tabs.map(t => t.used)) };
   }
 
-  // ------------------------------------------------------- CADE (Section 5)
+  // ---------------------------------------------- CADE for aggregation queries
   /* q = avg(Y) over the tuples that satisfy theta, Y the numeric attribute.
      Law of total expectation over the separating set X:
      E[Y | theta] = sum over x of E[Y | X = x, theta] P(X = x | theta).
@@ -522,7 +819,7 @@
     if (!rows.length) return { ok: true, empty: true, truth, sql: sql.value, plan, W, rows: [] };
     let est = 0;
     rows.forEach(r => { r.w /= wsum; r.share = r.n / cntAll; est += r.w * r.mu; });
-    // variance of Theorem 5.1: the group means are independent of each other
+    // variance of the estimate: the group means are independent of each other
     // and of the group weights; the weights of the groups follow the counts
     let within = 0, second = 0;
     rows.forEach(r => { within += r.w * r.w * r.s2 / r.n; second += r.w * r.mu * r.mu; });
@@ -539,6 +836,42 @@
       const r = cadeAvg(ds, s, theta, alpha);
       return { n: s, truth: r.truth, sql: r.sql, est: r.ok && !r.empty ? r.est : NaN, lo: r.lo, hi: r.hi };
     });
+  }
+
+  /* q = count(*) or sum(Y) over the tuples that satisfy theta.
+     COUNT = |T| P(theta) and SUM = |T| P(theta) q, where q is the answer of
+     cadeAvg. When theta uses only complete attributes, the tuples are counted. */
+  function cadeSumCount(ds, n, theta, fn) {
+    const attrs = uniq(theta.map(p => p.attr)), exact = attrs.every(a => !ds.mg.incomplete[a]);
+    let tc = 0, ts = 0, sc = 0, ss = 0;
+    for (let i = 0; i < n; i++) {
+      if (holdsOnComplete(ds, theta, i)) { tc++; ts += ds.income[i]; }
+      if (holdsOnObserved(ds, theta, i)) { sc++; if (!ds.miss.income[i]) ss += ds.income[i]; }
+    }
+    const out = { ok: true, exact, truth: fn === 'sum' ? ts : tc, sql: fn === 'sum' ? ss : sc, W: uniq((fn === 'sum' ? ['income'] : []).concat(attrs)) };
+    let p = sc / n;
+    if (!exact) {
+      const plan = planQuery(ds.mg, attrs, null);
+      if (!plan) return Object.assign(out, { ok: false });
+      const X = plan.X, need = uniq(X.concat(attrs)), groups = new Map();
+      for (let i = 0; i < n; i++) {
+        if (need.some(a => ds.miss[a][i])) continue;
+        const k = X.map(a => ds.code[a][i]).join('|'); let g = groups.get(k); if (!g) groups.set(k, g = [0, 0]);
+        g[0]++; if (holdsOnComplete(ds, theta, i)) g[1]++;
+      }
+      const dist = chainDist(ds, n, plan.chain, X);
+      let w = 0; p = 0;
+      groups.forEach((g, k) => { const q = dist.probs.get(k) || 0; w += q; p += q * g[1] / g[0]; });
+      p = w ? p / w : 0;
+      out.plan = plan;
+    }
+    out.p = p;
+    if (fn === 'sum') {
+      out.avg = cadeAvg(ds, n, theta, 0.05);
+      if (!out.avg.ok) return Object.assign(out, { ok: false });
+    }
+    out.est = n * p * (fn === 'sum' ? (out.avg.empty ? 0 : out.avg.est) : 1);
+    return out;
   }
 
   const notNull = a => a + ' IS NOT NULL';
@@ -560,8 +893,12 @@
       (where.length ? '\n  WHERE ' + andLines(where, '    ') : '') + '\n  GROUP BY ' + X.join(', ') + '\n)';
   }
 
+  // the SQL text with the attribute names of the current dataset instead of the keys of the engine
+  const rename = sql => (sql === null ? null : sql.replace(/(^|[^A-Za-z'])(education|job|skills)(?![A-Za-z'])/g, (m, c, a) => c + NAMES[a]));
   // the rewritten query that a database system runs for cadeAvg
-  function sqlForAvg(plan, theta, names) {
+  const sqlForAvg = (plan, theta, names) => rename(avgText(plan, theta, names));
+  const sqlForJoinAvg = (a, b, T, S, J, thT, thS) => rename(joinAvgText(a, b, T, S, J, thT, thS));
+  function avgText(plan, theta, names) {
     const table = names ? names.table : 'Jobs', Y = names ? names.value : 'income';
     const X = plan.X, th = theta.map(p => predText(p, Y));
     const thAttrs = uniq(theta.map(p => p.attr));
@@ -590,7 +927,7 @@
       (outside.length ? ' NATURAL JOIN TH' : '') + ' NATURAL JOIN PX;';
   }
 
-  // -------------------------------------------------- CADE-Bool (Section 6)
+  // ------------------------------------------ CADE for non-aggregation queries
   function existsOn(ds, n, psi, complete) {
     for (let i = 0; i < n; i++) if (complete ? holdsOnComplete(ds, psi, i) : holdsOnObserved(ds, psi, i)) return true;
     return false;
@@ -768,7 +1105,7 @@
     return { ok: true, values, p: p.subarray(0, m), pAny: p[m], root, plan };
   }
 
-  /* q = max(Y) or min(Y) over the tuples that satisfy theta (Section 6.1).
+  /* q = max(Y) or min(Y) over the tuples that satisfy theta.
      The answer is at most y exactly when no tuple satisfies theta with Y > y.
      The answer is NULL when no tuple satisfies theta. */
   function cadeMinMax(ds, n, theta, fn) {
@@ -875,7 +1212,7 @@
   /* q = avg(T.Y) over the pairs of T and S that agree on J and satisfy thT
      and thS. The estimator weighs the mean of Y in each group of T by the
      probability of the group and by the probability that a tuple of S joins
-     with it (Equation 2); it does not enumerate the pairs. */
+     with it; it does not enumerate the pairs. */
   function cadeJoinAvg(T, S, n, J, thT, thS, alpha) {
     const tr = joinAvgOn(T, S, n, J, thT, thS, true), sq = joinAvgOn(T, S, n, J, thT, thS, false);
     const a = sideCells(T, n, J, thT, 'income'), b = sideCells(S, n, J, thS, null);
@@ -887,7 +1224,7 @@
     rows.forEach(c => { c.p = pS.get(c.jk); N += c.w * c.mu * c.p; D += c.w * c.p; });
     if (!(D > 0)) return { ok: true, empty: true, truth: tr.value, sql: sq.value, a, b };
     const est = N / D;
-    // first-order variance of N / D (Theorem 5.2): the group means, the group
+    // first-order variance of N / D: the group means, the group
     // probabilities of T and the group probabilities of S vary independently
     let within = 0, tPart = 0, sPart = 0;
     const g = new Map();
@@ -917,7 +1254,7 @@
     });
   }
   // the rewritten query for cadeJoinAvg; null when a separating set uses the numeric attribute
-  function sqlForJoinAvg(a, b, T, S, J, thT, thS) {
+  function joinAvgText(a, b, T, S, J, thT, thS) {
     const usesValue = pl => pl.X.includes('income') || pl.chain.some(f => f.A === 'income' || f.X.includes('income'));
     if (usesValue(a.plan) || usesValue(b.plan)) return null;
     const ctes = [];
@@ -939,11 +1276,11 @@
     side(S, b, thS, 'S', false);
     ctes.push('PJ AS (\n  -- probability that a tuple of ' + S.table + ' has these join values\n  SELECT ' + J.join(', ') +
       ', SUM(w) AS pr_s\n  FROM WS\n  GROUP BY ' + J.join(', ') + '\n)');
-    return 'WITH ' + ctes.join(',\n') + '\n-- Equation 2: no pair of tuples is enumerated\nSELECT SUM(t.mu * t.w * s.pr_s) / SUM(t.w * s.pr_s) AS answer\nFROM WT t JOIN PJ s ON ' +
+    return 'WITH ' + ctes.join(',\n') + '\n-- no pair of tuples is enumerated\nSELECT SUM(t.mu * t.w * s.pr_s) / SUM(t.w * s.pr_s) AS answer\nFROM WT t JOIN PJ s ON ' +
       J.map(x => 't.' + x + ' = s.' + x).join(' AND ') + '\nWHERE t.mu IS NOT NULL;';
   }
 
-  // ------------------------------------------------------ joins (Section 6.2)
+  // ------------------------------------------------------ joins
   /* For every tuple with observed X: the probability, for each value j of the
      join attributes J, that the tuple has J = j and satisfies psi. Tuples with
      the same observed values share one profile. */
@@ -1060,14 +1397,15 @@
       assumption2: !sharedNulls(T, n, WT.filter(a => T.mg.incomplete[a])) && !sharedNulls(S, n, WS.filter(a => S.mg.incomplete[a])) };
   }
 
-  // ------------------------------------------------------- CAMC (Section 7)
-  /* Samples H repairs. For each null symbol, FactorSampler (Algorithm 3) takes
+  // ------------------------------------------------------- CAMC
+  /* Samples H repairs. For each null symbol, FactorSampler takes
      one tuple that holds the symbol, goes through the factors in reverse order
      and copies the missing value from a tuple drawn uniformly among the tuples
      with the same separating-set values. All occurrences of a symbol take the
-     same sampled value. query = {kind: 'avg' | 'count', theta}. */
+     same sampled value. query = {kind: 'avg' | 'sum' | 'count' | 'min' | 'max', theta}. */
   function camc(ds, n, query, H, seed) {
-    const mg = ds.mg, isAvg = query.kind === 'avg', theta = query.theta;
+    const mg = ds.mg, kind = query.kind, isAvg = kind !== 'count', theta = query.theta; // isAvg: the query aggregates the numeric attribute
+    const answerOf = (sum, cnt, lo, hi) => (kind === 'count' ? cnt : kind === 'sum' ? sum : !cnt ? NaN : kind === 'avg' ? sum / cnt : kind === 'min' ? lo : hi);
     const W = uniq((isAvg ? ['income'] : []).concat(theta.map(p => p.attr)));
     const Wm = W.filter(a => mg.incomplete[a]);
     const chains = {};
@@ -1139,7 +1477,7 @@
     });
     const answers = new Float64Array(H);
     for (let s = 0; s < H; s++) {
-      let sum = 0, cnt = 0;
+      let sum = 0, cnt = 0, lo = Infinity, hi = -Infinity;
       for (let i = 0; i < n; i++) {
         let ok = true;
         for (const p of theta) {
@@ -1148,13 +1486,13 @@
         }
         if (!ok) continue;
         cnt++;
-        if (isAvg) { const c = cell.income[i]; sum += c ? c[s] : ds.income[i]; }
+        if (isAvg) { const c = cell.income[i], v = c ? c[s] : ds.income[i]; sum += v; if (v < lo) lo = v; if (v > hi) hi = v; }
       }
-      answers[s] = isAvg ? (cnt ? sum / cnt : NaN) : cnt;
+      answers[s] = answerOf(sum, cnt, lo, hi);
     }
-    let truth = 0, tc = 0;
-    for (let i = 0; i < n; i++) if (holdsOnComplete(ds, theta, i)) { tc++; truth += ds.income[i]; }
-    truth = isAvg ? (tc ? truth / tc : NaN) : tc;
+    let ts = 0, tc = 0, tl = Infinity, th = -Infinity;
+    for (let i = 0; i < n; i++) if (holdsOnComplete(ds, theta, i)) { const v = ds.income[i]; tc++; ts += v; if (v < tl) tl = v; if (v > th) th = v; }
+    const truth = answerOf(ts, tc, tl, th);
     // a few tuple bundles for display: one row per input tuple, sampled values side by side
     const bundles = [];
     for (let i = 0; i < n && bundles.length < 6; i++) {
@@ -1171,48 +1509,66 @@
     return { p, lo: Math.max(0, p - half), hi: Math.min(1, p + half), H };
   }
 
-  // ----------------------------------------------------- repair (Section 8)
+  // ----------------------------------------------------- repair
   // MNAR edges A -> R_B: A and B are incomplete
   function mnarEdges(mg) {
     const out = [];
     ATTRS.forEach(b => { if (mg.incomplete[b]) (mg.causes[b] || []).forEach(a => { if (mg.incomplete[a]) out.push([a, b]); }); });
     return out;
   }
-  // Algorithm 4: repeatedly repair the attribute with the largest gain-to-cost ratio
-  function greedyRepair(mg, cost) {
-    let U = mnarEdges(mg);
-    const C = [], steps = [];
+  const isFactorizable = (mg, a) => { const f = factorizationOf(mg, a); return !f || f.factorizable; };
+  /* The MNAR edges A -> R_B that a repair must remove: A is non-factorizable.
+     An MNAR edge whose source is factorizable needs no repair. */
+  function repairEdges(mg) { return mnarEdges(mg).filter(e => !isFactorizable(mg, e[0])); }
+  const touches = (e, a) => e[0] === a || e[1] === a;
+  const covers = (C, edges) => edges.every(e => C.includes(e[0]) || C.includes(e[1]));
+  /* MNAR-Repair with the 2-approximation algorithm of Clarkson (1983) for weighted
+     vertex cover. The remaining cost of an attribute starts as its repair cost.
+     At each step, the attribute with the largest number of remaining edges per
+     remaining cost is chosen (ties: lower missingness rate, then name). For each
+     remaining edge between the chosen attribute and another attribute, the
+     remaining cost of the other attribute is lowered by the remaining cost of the
+     chosen attribute divided by its number of remaining edges. At the end, an
+     attribute is left out if the other chosen attributes already remove all edges,
+     highest repair cost first. rates: missingness rate of each attribute. */
+  function mnarRepair(mg, cost, rates) {
+    const edges = repairEdges(mg), left = {}, steps = [];
+    ATTRS.forEach(a => { left[a] = cost[a]; });
+    let U = edges.slice(), chosen = [];
     while (U.length) {
-      const table = ATTRS.filter(a => mg.incomplete[a] && !C.includes(a)).map(y => {
-        const gain = U.filter(e => e[0] === y || e[1] === y).length;
-        return { y, gain, cost: cost[y], eta: gain / cost[y] };
-      });
+      const table = ATTRS.filter(a => U.some(e => touches(e, a))).map(a => ({ y: a, edges: U.filter(e => touches(e, a)).length, left: left[a] }));
       let best = null;
-      table.forEach(row => { if (!best || row.eta > best.eta + 1e-12) best = row; });
-      C.push(best.y);
-      const removed = U.filter(e => e[0] === best.y || e[1] === best.y);
-      U = U.filter(e => !(e[0] === best.y || e[1] === best.y));
-      steps.push({ table, chosen: best.y, removed, remaining: U.slice() });
+      const before = (p, q) => {
+        const d = p.left / p.edges - q.left / q.edges;
+        if (Math.abs(d) > 1e-12) return d < 0;
+        const r = (rates ? rates[p.y] : 1) - (rates ? rates[q.y] : 1);
+        return r !== 0 ? r < 0 : p.y < q.y;
+      };
+      table.forEach(row => { if (!best || before(row, best)) best = row; });
+      const part = best.left / best.edges, removed = U.filter(e => touches(e, best.y));
+      removed.forEach(e => { const o = e[0] === best.y ? e[1] : e[0]; if (o !== best.y) left[o] = Math.max(0, left[o] - part); });
+      left[best.y] = 0;
+      chosen.push(best.y);
+      U = U.filter(e => !touches(e, best.y));
+      steps.push({ table, chosen: best.y, removed });
     }
-    return { C, steps, total: C.reduce((s, a) => s + cost[a], 0) };
+    const dropped = [];
+    chosen.slice().sort((x, y) => cost[y] - cost[x] || (x < y ? -1 : 1)).forEach(a => {
+      const rest = chosen.filter(x => x !== a);
+      if (covers(rest, edges)) { chosen = rest; dropped.push(a); }
+    });
+    return { C: chosen, edges, steps, dropped, total: chosen.reduce((t, a) => t + cost[a], 0) };
   }
   // repair set of minimum total cost, by trying every subset (the demo has four attributes)
   function minimumRepair(mg, cost) {
-    const edges = mnarEdges(mg);
+    const edges = repairEdges(mg);
     let best = null;
     for (const C of subsets(ATTRS.filter(a => mg.incomplete[a]))) {
-      if (!edges.every(e => C.includes(e[0]) || C.includes(e[1]))) continue;
-      const total = C.reduce((s, a) => s + cost[a], 0);
+      if (!covers(C, edges)) continue;
+      const total = C.reduce((t, a) => t + cost[a], 0);
       if (!best || total < best.total) best = { C, total };
     }
     return best;
-  }
-  function harmonicBound(mg) {
-    const edges = mnarEdges(mg);
-    let d = 0;
-    ATTRS.forEach(y => { d = Math.max(d, edges.filter(e => e[0] === y || e[1] === y).length); });
-    let h = 0; for (let i = 1; i <= d; i++) h += 1 / i;
-    return { d, h };
   }
   // the m-graph after the attributes of C are repaired: they become complete
   function repairGraph(mg, C) {
@@ -1221,7 +1577,7 @@
     return out;
   }
 
-  /* Algorithm 5 for an MAR attribute Y with complete separating set X.
+  /* MAR-Repair for an MAR attribute Y with complete separating set X.
      Every tuple with a missing value of Y keeps it missing with probability
      omega_min / omega_x, so Y is missing with the same probability in every group. */
   function marRepair(ds, n, Y, seed) {
@@ -1265,6 +1621,8 @@
     cadeAvg, convergence, sqlForAvg, cadeExists, cadeProject, existsByValue, cadeMinMax,
     setOpProject, cadeJoinAvg, joinConvergence, sqlForJoinAvg, cadeJoinProject,
     camc, eventProbability, zq,
-    mnarEdges, greedyRepair, minimumRepair, harmonicBound, repairGraph, marRepair,
+    mnarEdges, repairEdges, isFactorizable, mnarRepair, minimumRepair, repairGraph, marRepair,
+    DATASETS, NAMES, UNIT, useDataset, parseCsv, fileColumns, fileDataset,
+    independence, learnMg, compareMg, cadeSumCount, rename,
   };
 });

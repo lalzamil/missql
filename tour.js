@@ -13,7 +13,7 @@
   }
   document.documentElement.classList.add('touring');
 
-  const READING = 0.95; // multiplies the time a text box stays on screen
+  const READING = 1.08; // multiplies the time a text box stays on screen
   const make = cls => { const e = document.createElement('div'); e.className = cls; document.body.appendChild(e); return e; };
   const cursor = make('tour-cursor');
   cursor.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28"><path d="M4 2 L4 19 L8.5 15 L11.5 22 L14.5 20.7 L11.6 14 L18 14 Z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>';
@@ -35,7 +35,7 @@
 
   // --------------------------------------------------------------- script
   const S = [];
-  const title = (heading, text, ms) => S.push({ kind: 'card', heading, text, ms: ms || 3200 });
+  const title = (heading, text, ms, table) => S.push({ kind: 'card', heading, text, ms: ms || 3200, table });
   const part = text => S.push({ kind: 'chapter', text });
   /* say(selector, text, options): move to the element, show the text, then act.
      options: click, value (for a select), nth, fx and fy (where to point in the
@@ -43,89 +43,90 @@
   const say = (sel, text, o) => S.push(Object.assign({ kind: 'say', sel, text }, o || {}));
   const ex = k => '[data-act=example][data-arg=' + k + ']';
 
-  title('MissQL', 'Causality-aware query answering on incomplete data', 4200);
+  title('MissQL', 'Answering Queries on Incomplete Data Using the Causes of Missingness\nLubna Alzamil and Arash Termehchy\nOregon State University', 5200);
+
+  part('The problem');
+  // the example of the paper (Table 1): the incomplete relation Jobs
+  const EXAMPLE = [['ID', 'job', 'skills', 'income'], ['1', 'Assistant', 'Basic', '110K'], ['2', 'Consultant', 'Expert', '⊥'], ['3', 'Consultant', '⊥', '70K'],
+    ['4', 'Executive', 'Expert', '500K'], ['5', 'Executive', '⊥', '⊥'], ['6', 'Executive', '⊥', '⊥']];
+  title('Missing values depend on other values', 'In some cases, people with high-paying jobs report their income less often than others.\nSQL averages only the observed incomes and returns $226.7K.\nThe average on the complete relation is $413.3K.', 8600, EXAMPLE);
+  say('table.rel .null', 'Jobs has one tuple per employee. The null symbols are missing values.', { fx: 0.5, fy: 0.9 });
+  say('.panel > .card:last-child path.cade-fill', 'Income is missing for 49% of the executives and 7% of the assistants.', { nth: 2, fx: 0.6 });
 
   part('1. Causes of missingness');
-  title('1. Causes of missingness', 'Missing values depend on other values. Ignoring this biases the answers.');
-  say('#active-Jobs', 'The database has two relations. Jobs has one tuple per employee.');
-  say('table.rel .null', 'Missing values are null symbols. About 20% of the values are missing.', { fx: 0.5, fy: 0.9 });
-  say('#showComplete', 'The demo keeps the complete relation, only to report the ground truth.', { click: true, hold: 2600, after: 2600 });
-  say('#showComplete', '', { click: true, hold: 100, after: 300 });
-  say('.rail .mgraph', 'The m-graph declares the causes of missingness. A blue edge into a mechanism R is a cause.', { fx: 0.62, fy: 0.5 });
+  say('.rail .mgraph', 'The m-graph gives the causes of missingness. A blue edge into a mechanism R is a cause.', { fx: 0.62, fy: 0.5 });
   say('.attrs', 'The system derives the type of each incomplete attribute: MCAR, MAR or MNAR.', { fx: 0.75, fy: 0.5 });
-  say('.panel > .card:last-child path.cade-fill', 'Here income is missing for 49% of the executives and 7% of the assistants.', { nth: 2, fx: 0.6 });
-  say('#tab-query', 'The attendee poses a query: the average income.', { click: true, hold: 2400 });
-  say('.panel .stats .stat', 'SQL semantics ignores the missing values and returns $120.9K.', { nth: 1, fy: 0.75 });
-  say('.panel .stats .stat', 'The answer on the complete relation is $160.4K.', { nth: 0, fy: 0.75 });
+  say('#learn-btn', 'If the m-graph is not known, the system learns it from the incomplete relation.', { click: true, hold: 3800, after: 900 });
+  say('#learn .cols .mgraph', 'The learned m-graph has 5 of the 6 causes and all 4 dependencies.', { nth: 1, fx: 0.62, fy: 0.5 });
+
+  say('#use-learned', 'The attendee can answer the queries with either m-graph.', { fy: 0.8 });
+
+  part('2. Query answering');
+  say('#tab-query', 'The attendee asks for the average income.', { click: true, hold: 2400 });
+  say('.panel .stats .stat', 'SQL semantics returns $120.9K.', { nth: 1, fy: 0.75 });
+  say('.panel .stats .stat', 'The answer on the complete relation is $160.4K. The demo keeps it only for comparison.', { nth: 0, fy: 0.75 });
   say('.panel .stats .stat', 'CADE returns $159.2K, with a 95% confidence interval.', { nth: 2, fy: 0.75 });
   say('dl.facts', 'CADE finds a separating set in the m-graph and a factorization of the incomplete attributes.', { fx: 0.3, fy: 0.75 });
   say('dl.facts + .scroll', 'It weighs the mean of each group by the estimated probability of the group.', { fx: 0.62, fy: 0.97 });
-  say('details.sql summary', 'One rewritten SQL query computes the estimate. It runs on a database system as it is.', { click: true, fx: 0.1, above: true, hold: 2400, after: 3800 });
+  say('details.sql summary', 'One rewritten SQL query computes the estimate. It runs on PostgreSQL without changes to the system.', { click: true, fx: 0.1, above: true, hold: 3000, after: 3600 });
   say('details.sql summary', '', { click: true, fx: 0.1, hold: 100, after: 300 });
   say('.panel > .card:last-child .chart', 'As the relation grows, CADE converges to the true answer. SQL semantics stays biased.', { fx: 0.72, fy: 0.45 });
+  say(ex('join'), 'A join: the average salary of the offers that match an employee on job and skills.', { click: true, hold: 3600 });
+  say('.panel .stats .stat', 'CADE returns $158.8K, SQL semantics $105.8K. The answer on the complete relations is $159.0K.', { nth: 2, fy: 0.75 });
+  say(ex('who'), 'A non-aggregation query on 200 tuples: who earns $800K or more?', { click: true, hold: 2900 });
+  say('.panel .card table tbody tr:nth-child(2) .pbar', 'SQL semantics misses this tuple. CADE returns it with probability 0.88.', { fy: 0.9 });
+  say(ex('except'), 'CADE also supports SUM, COUNT, MIN, MAX, union and set difference.', { click: true, hold: 2600, after: 2000 });
 
-  part('2. Several relations');
-  title('2. Several relations and non-aggregation queries', 'Each relation has its own m-graph.');
-  say('#active-Offers', 'Offers has its own m-graph. The missingness of salary depends on job.', { click: true, hold: 1200, after: 3600 });
-  say('#active-Jobs', '', { click: true, hold: 100, after: 400 });
-  say(ex('join'), 'A join query: the average salary of the offers that match an employee on job and skills.', { click: true, hold: 3600 });
-  say('.panel .stats .stat', 'SQL semantics joins the observed tuples and returns $105.8K.', { nth: 1, fy: 0.75 });
-  say('.panel .stats .stat', 'CADE returns $158.8K. The answer on the complete relations is $159.0K.', { nth: 2, fy: 0.75 });
-  say('dl.facts + .scroll', 'CADE combines the factor queries of the two relations. It does not enumerate the tuple pairs.', { fx: 0.55, fy: 0.97 });
-  say(ex('who'), 'A non-aggregation query on 200 tuples: who earns $800K or more?', { click: true, hold: 3000 });
-  say('.panel .card table tbody tr:nth-child(2) .pbar', 'SQL semantics misses this tuple. CADE-Bool returns it with probability 0.88.', { fy: 0.9 });
-  say(ex('max'), 'For MAX and MIN, the system returns the probability of each possible answer.', { click: true, hold: 1500, after: 3600 });
-  say(ex('except'), 'Union and set difference over the two relations work in the same way.', { click: true, hold: 1500, after: 3200 });
-
-  part('3. Marked nulls');
-  title('3. Marked nulls and sampled repairs', 'Tuples that share a null symbol are not independent.');
+  part('3. Sampled repairs');
   say('#nulls-marked', 'With marked nulls, several tuples can share one null symbol.', { click: true, hold: 2600 });
   say(ex('who'), '', { click: true, hold: 300, after: 500 });
-  say('.panel .callout', 'CADE-Bool does not apply to this query any more. The system proposes to sample repairs.', { fx: 0.3, fy: 0.8 });
+  say('.panel .callout', 'Shared nulls prevent direct estimation by CADE. The system samples repairs instead.', { fx: 0.3, fy: 0.8 });
   say('.panel .callout .btn', '', { click: true, hold: 500, after: 500 });
   say('#size', '', { value: '2000', hold: 300, after: 600 });
-  say('.panel .query', 'CAMC samples 133 repairs from the factorizations and evaluates the query on each of them.', { fx: 0.3, fy: 0.9 });
-  say('.panel .chart', 'The answers of the query over the sampled repairs.', { fx: 0.45, fy: 0.55 });
-  say('.panel .stats .stat', 'For an event chosen by the attendee, CAMC returns its probability with a confidence interval.', { nth: 0, fy: 0.75 });
-  say('.panel table.rel', 'The sampled repairs are stored as tuple bundles: one row per tuple, one value per repair.', { fx: 0.6, fy: 0.5 });
+  say('.panel .chart', 'CAMC samples 133 repairs from the factorizations and evaluates the query on each of them.', { fx: 0.45, fy: 0.55 });
+  say('.panel .stats .stat', 'It returns the probability of an event chosen by the attendee, with a confidence interval.', { nth: 0, fy: 0.75 });
   say('#nulls-nonrep', '', { click: true, hold: 300, after: 500 });
 
   part('4. Repair');
-  title('4. Repair', 'Some causes of missingness do not allow the queries to be answered.');
   say('#preset-mnarnf', 'Now the missingness of income depends on job, and the missingness of job depends on income.', { click: true, hold: 3800 });
-  say('.attrs', 'Job and income are not factorizable.', { fx: 0.75, fy: 0.6 });
   say('#tab-query', '', { click: true, hold: 300, after: 400 });
   say(ex('avg'), '', { click: true, hold: 300, after: 500 });
-  say('.panel .callout', 'Their missing values cannot be estimated from the observed data, so the query is not answered.', { fx: 0.3, fy: 0.8 });
+  say('.panel .callout', 'Job and income are non-factorizable, so their missing values cannot be estimated from the observed data.', { fx: 0.3, fy: 0.8 });
   say('.panel .callout .btn', '', { click: true, hold: 500, after: 500 });
-  say('.panel .card .row .type', 'MNAR-Repair lists the MNAR edges. Repairing an attribute removes the edges that touch it.', { nth: 1, fy: 0.9 });
-  say('#cost-job', 'The attendee sets a repair cost for each attribute.', { fy: 0.9 });
-  // the text box stands above the table, so the whole table stays visible
-  say('.panel .card .scroll table', 'At each iteration, it repairs the attribute with the largest ratio of removed MNAR edges to cost.', { fx: 0.56, fy: 0.03, above: true });
-  say('.panel .card .stats .stat', 'The repair set has cost 2, which is the minimum cost here.', { nth: 0, fy: 0.75 });
-  say('.panel > .cols .card', 'After the repair, the remaining incomplete attributes are MAR.', { nth: 1, fx: 0.3, fy: 0.94 });
-  say('[data-act=applyRepair]', 'The attendee applies the repair.', { click: true, hold: 1800 });
+  say('#mnar-repair table.repair', 'MNAR-Repair looks for the attributes of minimum total cost that cover these MNAR edges.', { fx: 0.52, fy: 0.36 });
+  say('#mnar-repair .stats .stat', 'Repairing job alone is enough. It costs 1, which is the minimum.', { nth: 0, fy: 0.75 });
+  say('#cost-job', 'The attendee sets the repair costs. If job costs 3, the repair set changes to income.', { value: '3', fy: 0.9, after: 3000 });
+  say('#cost-job', '', { value: '1', hold: 200, after: 600 });
+  say('#repair-graphs .card', 'After the repair, all remaining incomplete attributes are factorizable.', { nth: 1, fx: 0.3, fy: 0.9 });
+  say('[data-act=applyRepair]', '', { click: true, hold: 700 });
   say('.callout [data-act=tab][data-arg=query]', '', { click: true, hold: 500, after: 500 });
-  say('.panel .stats .stat', 'The query is answered again.', { nth: 2, fy: 0.75, hold: 3000 });
-  say('#tab-repair', '', { click: true, hold: 300, after: 400 });
-  say('.panel > .card:last-child .chart', 'MAR-Repair imputes some values so that an MAR attribute becomes MCAR.', { fx: 0.5, fy: 0.5 });
+  say('.panel .stats .stat', 'Now CADE returns $154.1K. SQL semantics returns $107.1K, and the true answer is $161K.', { nth: 2, fy: 0.75 });
 
-  part('New draws');
-  say('#tab-query', '', { click: true, hold: 300, after: 400 });
-  say('#preset-random', 'Every draw gives new tuples and a new random m-graph with factorizable attributes.', { click: true, hold: 2600, after: 1500 });
-  say('#resample', '', { click: true, hold: 300, after: 2400 });
-  say('#resample', '', { click: true, hold: 200, after: 2400 });
-  say('#resample', '', { click: true, hold: 200, after: 2800 });
-  title('MissQL', 'Causality-aware query answering on incomplete data', 3600);
+  part('5. Other datasets');
+  say('#dataset', 'Attendees can choose another dataset, for example patients and insurance claims.', { value: 'hospital', hold: 3400, after: 1200 });
+  say('.panel .stats .stat', 'Here the average charges of the patients are $16.5K. CADE returns $16.8K and SQL semantics $12.3K.', { nth: 2, fy: 0.75 });
+  say('#resample', 'Every draw gives new tuples and new random m-graphs.', { click: true, hold: 2600, after: 2200 });
+  say('#resample', '', { click: true, hold: 200, after: 2200 });
+  say('#dataset', '', { value: 'open', hold: 300, after: 500 });
+  say('#csv', 'They can also open their own CSV file. The file stays in the browser.', { fx: 0.3, fy: 0.8 });
+
+  title('Key takeaways', 'Ignoring the causes of missingness can bias the answers.\nCADE rewrites the query and returns an estimate with a confidence interval.\nCAMC samples repairs, and MNAR-Repair repairs only what is needed.\nEverything in this video is implemented.\nlalzamil.github.io/missql', 9000);
 
   // ------------------------------------------------------------- playback
+  function exampleTable(rows) {
+    const t = document.createElement('table');
+    rows.forEach((r, i) => { const tr = t.insertRow(); r.forEach(v => { const cell = document.createElement(i ? 'td' : 'th'); cell.textContent = v; if (v === '⊥') cell.className = 'null'; tr.appendChild(cell); }); });
+    return t;
+  }
   function phases(st) {
     if (st.kind === 'chapter') return [{ dur: 1, end() { chapter.textContent = st.text; chapter.hidden = false; } }];
     if (st.kind === 'card') {
       // the first card is there from the first frame, and the last card stays until the end
       const first = st === S[0], last = st === S[S.length - 1];
       const list = [{ dur: 1, end() {
-        caption.hidden = true; card.innerHTML = '<h2></h2><p></p>'; card.firstChild.textContent = st.heading; card.lastChild.textContent = st.text;
+        caption.hidden = true; card.innerHTML = '<h2></h2>'; card.firstChild.textContent = st.heading;
+        st.text.split('\n').forEach(line => { const p = document.createElement('p'); p.textContent = line; card.appendChild(p); });
+        if (st.table) card.firstChild.after(exampleTable(st.table));
         if (first) card.style.opacity = 1;
       } }];
       if (!first) list.push({ dur: 380, run(p) { card.style.opacity = p; } });
