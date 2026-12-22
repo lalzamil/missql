@@ -36,7 +36,7 @@
      weight makes the value more likely to be missing. */
   const DATASETS = {
     jobs: {
-      label: 'Jobs and Offers', origin: 'synthetic',
+      short: 'Employees', label: 'Jobs and Offers', origin: 'synthetic',
       names: { education: 'education', job: 'job', skills: 'skills' },
       unit: { pre: '$', post: 'K', note: 'income and salary are stored in thousands of dollars.' },
       domain: { education: ['Undergrad', 'Grad'], job: ['Assistant', 'Consultant', 'Executive'], skills: ['Basic', 'Expert'] },
@@ -67,7 +67,7 @@
       },
     },
     hospital: {
-      label: 'Patients and Claims', origin: 'synthetic',
+      short: 'Hospital', label: 'Patients and Claims', origin: 'synthetic',
       names: { education: 'smoker', job: 'condition', skills: 'surgery' },
       unit: { pre: '$', post: 'K', note: 'charges and payment are stored in thousands of dollars.' },
       domain: { education: ['No', 'Yes'], job: ['Mild', 'Moderate', 'Severe'], skills: ['No', 'Yes'] },
@@ -98,7 +98,7 @@
       },
     },
     school: {
-      label: 'Students and Applicants', origin: 'synthetic',
+      short: 'School', label: 'Students and Applicants', origin: 'synthetic',
       names: { education: 'scholarship', job: 'program', skills: 'tutoring' },
       unit: { pre: '', post: '', note: 'score and test_score are between 0 and 100.' },
       domain: { education: ['No', 'Yes'], job: ['Arts', 'Science', 'Engineering'], skills: ['No', 'Yes'] },

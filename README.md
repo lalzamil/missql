@@ -12,7 +12,7 @@ All computation happens in the page.
 
 ## What it shows
 
-The demo has three synthetic datasets: Jobs and Offers, Patients and Claims, and Students and Applicants.
+The demo has three synthetic datasets: employees (Jobs and Offers), hospital (Patients and Claims), and school (Students and Applicants).
 Each dataset has two relations with missing values.
 It can also open a CSV file with at least 200 tuples, three categorical columns and one numeric column.
 The file stays in the browser.

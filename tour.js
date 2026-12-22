@@ -50,10 +50,16 @@
   const EXAMPLE = [['ID', 'job', 'skills', 'income'], ['1', 'Assistant', 'Basic', '110K'], ['2', 'Consultant', 'Expert', '⊥'], ['3', 'Consultant', '⊥', '70K'],
     ['4', 'Executive', 'Expert', '500K'], ['5', 'Executive', '⊥', '⊥'], ['6', 'Executive', '⊥', '⊥']];
   title('Missing values depend on other values', 'In some cases, people with high-paying jobs report their income less often than others.\nSQL averages only the observed incomes and returns $226.7K.\nThe average on the complete relation is $413.3K.', 8600, EXAMPLE);
+
+  part('1. Dataset');
+  say('#dataset', 'Attendees first choose a dataset: employees, hospital, school, or their own CSV file.', { fx: 0.4, fy: 0.9 });
+  say('#dataset-hospital', '', { click: true, hold: 200, after: 1500 });
+  say('#dataset-school', '', { click: true, hold: 200, after: 1500 });
+  say('#dataset-jobs', 'We continue with the employees. The steps are the same for every dataset.', { click: true, hold: 3600, after: 500 });
   say('table.rel .null', 'Jobs has one tuple per employee. The null symbols are missing values.', { fx: 0.5, fy: 0.9 });
   say('.panel > .card:last-child path.cade-fill', 'Income is missing for 49% of the executives and 7% of the assistants.', { nth: 2, fx: 0.6 });
 
-  part('1. Causes of missingness');
+  part('2. Causes of missingness');
   say('.rail .mgraph', 'The m-graph gives the causes of missingness. A blue edge into a mechanism R is a cause.', { fx: 0.62, fy: 0.5 });
   say('.attrs', 'The system derives the type of each incomplete attribute: MCAR, MAR or MNAR.', { fx: 0.75, fy: 0.5 });
   say('#learn-btn', 'If the m-graph is not known, the system learns it from the incomplete relation.', { click: true, hold: 3800, after: 900 });
@@ -61,7 +67,7 @@
 
   say('#use-learned', 'The attendee can answer the queries with either m-graph.', { fy: 0.8 });
 
-  part('2. Query answering');
+  part('3. Query answering');
   say('#tab-query', 'The attendee asks for the average income.', { click: true, hold: 2400 });
   say('.panel .stats .stat', 'SQL semantics returns $120.9K.', { nth: 1, fy: 0.75 });
   say('.panel .stats .stat', 'The answer on the complete relation is $160.4K. The demo keeps it only for comparison.', { nth: 0, fy: 0.75 });
@@ -77,7 +83,7 @@
   say('.panel .card table tbody tr:nth-child(2) .pbar', 'SQL semantics misses this tuple. CADE returns it with probability 0.88.', { fy: 0.9 });
   say(ex('except'), 'CADE also supports SUM, COUNT, MIN, MAX, union and set difference.', { click: true, hold: 2600, after: 2000 });
 
-  part('3. Sampled repairs');
+  part('4. Sampled repairs');
   say('#nulls-marked', 'With marked nulls, several tuples can share one null symbol.', { click: true, hold: 2600 });
   say(ex('who'), '', { click: true, hold: 300, after: 500 });
   say('.panel .callout', 'Shared nulls prevent direct estimation by CADE. The system samples repairs instead.', { fx: 0.3, fy: 0.8 });
@@ -87,7 +93,7 @@
   say('.panel .stats .stat', 'It returns the probability of an event chosen by the attendee, with a confidence interval.', { nth: 0, fy: 0.75 });
   say('#nulls-nonrep', '', { click: true, hold: 300, after: 500 });
 
-  part('4. Repair');
+  part('5. Repair');
   say('#preset-mnarnf', 'Now the missingness of income depends on job, and the missingness of job depends on income.', { click: true, hold: 3800 });
   say('#tab-query', '', { click: true, hold: 300, after: 400 });
   say(ex('avg'), '', { click: true, hold: 300, after: 500 });
@@ -102,13 +108,12 @@
   say('.callout [data-act=tab][data-arg=query]', '', { click: true, hold: 500, after: 500 });
   say('.panel .stats .stat', 'Now CADE returns $154.1K. SQL semantics returns $107.1K, and the true answer is $161K.', { nth: 2, fy: 0.75 });
 
-  part('5. Other datasets');
-  say('#dataset', 'Attendees can choose another dataset, for example patients and insurance claims.', { value: 'hospital', hold: 3400, after: 1200 });
+  part('6. Another dataset');
+  say('#dataset-hospital', 'The same query on the hospital dataset.', { click: true, hold: 2200, after: 1000 });
   say('.panel .stats .stat', 'Here the average charges of the patients are $16.5K. CADE returns $16.8K and SQL semantics $12.3K.', { nth: 2, fy: 0.75 });
   say('#resample', 'Every draw gives new tuples and new random m-graphs.', { click: true, hold: 2600, after: 2200 });
-  say('#resample', '', { click: true, hold: 200, after: 2200 });
-  say('#dataset', '', { value: 'open', hold: 300, after: 500 });
-  say('#csv', 'They can also open their own CSV file. The file stays in the browser.', { fx: 0.3, fy: 0.8 });
+  say('#dataset-file', '', { click: true, hold: 300, after: 500 });
+  say('#csv', 'Attendees can open their own CSV file. The file stays in the browser.', { fx: 0.3, fy: 0.8 });
 
   title('Key takeaways', 'Ignoring the causes of missingness can bias the answers.\nCADE rewrites the query and returns an estimate with a confidence interval.\nCAMC samples repairs, and MNAR-Repair repairs only what is needed.\nEverything in this video is implemented.\nlalzamil.github.io/missql', 9000);
 

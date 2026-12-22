@@ -322,7 +322,8 @@
     <header class="brand"><p class="eyebrow">Interactive demo</p><h1>MissQL</h1><p class="tagline">Causality-aware query answering on incomplete data</p></header>
     <section class="block">
       <h2>Incomplete database</h2>
-      <div class="field inline"><label for="dataset">Dataset</label><select id="dataset" data-bind="dataset">${Object.keys(E.DATASETS).map(d => `<option value="${d}" ${d === state.dataset && !state.askFile ? 'selected' : ''}>${E.DATASETS[d].label}</option>`).join('')}${files ? `<option value="file" ${fromFile() && !state.askFile ? 'selected' : ''}>${esc(files.label)}</option>` : ''}<option value="open" ${state.askFile ? 'selected' : ''}>Open a CSV file…</option></select></div>
+      <div class="field"><span class="label">Dataset</span>
+        <div class="seg datasets" id="dataset">${Object.keys(E.DATASETS).map(d => `<button id="dataset-${d}" data-act="dataset" data-arg="${d}" aria-pressed="${d === state.dataset && !state.askFile}" data-tip="Two relations, ${E.DATASETS[d].label}.">${E.DATASETS[d].short}</button>`).join('')}<button id="dataset-file" data-act="dataset" data-arg="file" aria-pressed="${fromFile() || state.askFile}" data-tip="${files ? esc(files.label) : 'Open a CSV file from this computer.'}">CSV file</button></div></div>
       <div class="field"><span class="label">Relation</span>
         <div class="seg">${REL.map(r => `<button id="active-${r}" data-act="active" data-arg="${r}" aria-pressed="${r === name}">${r}</button>`).join('')}</div>
         <p class="hint"><span class="mono">${name}(${A.map(a => esc(lab(name, a))).join(', ')})</span></p></div>
@@ -881,6 +882,11 @@
   function act(name, arg) {
     const rel = state.rels[state.active], q = state.q;
     switch (name) {
+      case 'dataset':
+        if (arg === 'file') { state.tab = 'relation'; if (!files) state.askFile = true; else if (!fromFile()) openDataset('file'); }
+        else if (arg !== state.dataset) openDataset(arg);
+        else state.askFile = false;
+        break;
       case 'active': state.active = arg; break;
       case 'preset':
         if (arg === 'random') drawMg(state.active);
@@ -888,7 +894,7 @@
         world(); break;
       case 'nulls': state.nulls = arg; world(); break;
       case 'resample': state.seed++; REL.forEach(r => { if (state.rels[r].preset === 'random') drawMg(r); }); world(); break;
-      case 'tab': state.tab = arg; break;
+      case 'tab': state.tab = arg; if (arg !== 'relation') state.askFile = false; break;
       case 'learn':
         rel.use = 'provided'; world();
         rel.learned = E.learnMg(W[state.active].ds, state.n); rel.learnedN = state.n; break;
@@ -926,9 +932,6 @@
     const rel = state.rels[state.active], mg = rel.mg, q = state.q, s = state.s;
     const toggle = (list, on) => (on ? list.concat([arg]) : list.filter(a => a !== arg));
     switch (name) {
-      case 'dataset':
-        if (el.value === 'open') { state.askFile = true; state.tab = 'relation'; } else if (el.value !== state.dataset) openDataset(el.value); else state.askFile = false;
-        break;
       case 'csv': {
         const f = el.files[0];
         if (f) f.text().then(text => { readFile(f.name, text); render(); });
