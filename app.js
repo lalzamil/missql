@@ -130,14 +130,17 @@
   const BEND = { 'education>R_job': 60, 'skills>R_education': 50 };
   /* opt.name: the relation, for the name of its numeric attribute.
      opt.before: the m-graph before a repair; what the repair removes is drawn faintly.
-     opt.hot: MNAR edges to stress, as 'A>B' for A -> R_B. */
+     opt.hot: MNAR edges to stress, as 'A>B' for A -> R_B.
+     opt.only: the attributes to draw; the other attributes and their edges are left out. */
   function mgraph(mg, opt) {
     opt = opt || {};
     const name = opt.name || REL[0];
     // long names of the columns of a file are shortened; the tooltip has the full name
     const short = (n, text) => { const k = { skills: 10, income: 10 }[n] || 15; return esc(text.length > k ? text.slice(0, k - 1) + '…' : text); };
-    const id = 'mg' + (++svgCount), base = opt.before || mg, hot = opt.hot || [];
+    const id = 'mg' + (++svgCount), base = opt.before || mg, hot = opt.hot || [], drawn = A.filter(a => !opt.only || opt.only.includes(a));
     const rad = n => (n.slice(0, 2) === 'R_' ? 7 : 10);
+    // without education above it, the label of job is above its node, away from the edges
+    const labelAt = n => (n === 'job' && !drawn.includes('education') ? LAB.education : LAB[n]);
     const edge = (u, v, cls, marker) => {
       const p = POS[u], q = POS[v], dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
       const sx = p[0] + ux * (rad(u) + 1), sy = p[1] + uy * (rad(u) + 1);
@@ -148,21 +151,32 @@
       return `<path class="${cls}" d="${d}" marker-end="url(#${id}${marker})"/>`;
     };
     const head = (k, color) => `<marker id="${id}${k}" viewBox="0 0 10 10" refX="5" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,1.5 L9,5 L0,8.5 z" style="fill:var(${color})"/></marker>`;
-    let out = `<svg class="mgraph" viewBox="0 0 360 290" role="img" aria-label="m-graph of the relation ${name}"><defs>${head('d', '--ink-3')}${head('c', '--accent')}${head('h', '--hot')}</defs>`;
-    base.deps.forEach(e => { out += edge(e[0], e[1], 'dep', 'd'); });
-    A.forEach(y => {
+    let box = [0, 0, 360, 290];
+    if (opt.only) { // the smallest box with the drawn nodes and their labels
+      const xs = [], ys = [];
+      drawn.forEach(a => [a].concat(base.incomplete[a] ? ['R_' + a] : []).forEach(n => {
+        const p = POS[n], l = labelAt(n), wide = short(n, lab(name, a)).length * 8 + (n === a ? 0 : 6), x = p[0] + l[0];
+        const from = l[2] === 'start' ? x : l[2] === 'end' ? x - wide : x - wide / 2;
+        xs.push(p[0] - 12, p[0] + 12, from, from + wide); ys.push(p[1] - 14, p[1] + 14, p[1] + l[1] - 17, p[1] + l[1] + 9);
+      }));
+      const x0 = Math.min.apply(null, xs), y0 = Math.min.apply(null, ys);
+      box = [x0, y0, Math.max.apply(null, xs) - x0, Math.max.apply(null, ys) - y0].map(Math.round);
+    }
+    let out = `<svg class="mgraph" viewBox="${box.join(' ')}" role="img" aria-label="${opt.only ? 'part of the ' : ''}m-graph of the relation ${name}"><defs>${head('d', '--ink-3')}${head('c', '--accent')}${head('h', '--hot')}</defs>`;
+    base.deps.forEach(e => { if (drawn.includes(e[0]) && drawn.includes(e[1])) out += edge(e[0], e[1], 'dep', 'd'); });
+    drawn.forEach(y => {
       if (!base.incomplete[y]) return;
       const gone = mg.incomplete[y] ? '' : ' gone';
-      (base.causes[y] || []).forEach(x => {
+      (base.causes[y] || []).filter(x => drawn.includes(x)).forEach(x => {
         const isHot = hot.includes(x + '>' + y);
         out += edge(x, 'R_' + y, 'cause' + (isHot ? ' hot' : '') + gone, isHot ? 'h' : 'c');
       });
     });
     const label = (n, text, cls) => {
-      const p = POS[n], l = LAB[n];
+      const p = POS[n], l = labelAt(n);
       return `<text class="${cls}" x="${p[0] + l[0]}" y="${p[1] + l[1]}" text-anchor="${l[2]}">${text}</text>`;
     };
-    A.forEach(a => {
+    drawn.forEach(a => {
       const t = E.attrType(mg, a), f = E.factorizationOf(mg, a);
       const fill = t === 'complete' ? '--surface' : '--' + t.toLowerCase();
       const tip = lab(name, a) + ': ' + t + (f ? (f.factorizable ? '\nfactorization ' + factorsText(name, f.factors) : '\nnon-factorizable') : '');
@@ -819,14 +833,17 @@
     } else {
       const g = E.mnarRepair(mg, state.costs, ratesOf(name)), best = E.minimumRepair(mg, state.costs), after = E.repairGraph(mg, g.C);
       const toMinimum = g.total === best.total ? 'equal to the minimum' : `${(g.total / best.total).toFixed(2)} × the minimum`;
+      // the non-factorizable attributes and the attributes whose missingness they cause
+      const part = inc.filter(a => !E.isFactorizable(mg, a) || edges.some(e => e.includes(a)));
       const rows = inc.map(a => {
         const own = edges.filter(e => e.includes(a)), chosen = g.C.includes(a);
-        return `<tr${chosen ? ' class="pick"' : ''}><td>${lab(name, a)}</td><td>${E.isFactorizable(mg, a) ? 'yes' : 'no'}</td><td class="nowrap">${own.map(edgeText).join('<br>') || 'none'}</td><td><input type="number" id="cost-${a}" data-bind="cost" data-arg="${a}" min="1" max="10" step="1" value="${state.costs[a]}" aria-label="Repair cost of ${lab(name, a)}"></td><td>${chosen ? '<b>repair</b>' : ''}</td></tr>`;
+        return `<tr${chosen ? ' class="pick"' : ''}><td>${lab(name, a)}</td><td>${E.isFactorizable(mg, a) ? 'yes' : 'no'}</td><td class="nowrap">${own.map(edgeText).join('<br>') || 'none'}</td><td><input type="number" id="cost-${a}" data-bind="cost" data-arg="${a}" min="1" max="10" step="1" value="${state.costs[a]}" aria-label="Repair cost of ${lab(name, a)}"></td><td>${chosen ? '<b>yes</b>' : 'no'}</td></tr>`;
       }).join('');
       const share = (st, a) => { const r = st.table.find(x => x.y === a); return r ? `${trim(r.left)} / ${r.edges} = ${trim(r.left / r.edges)}` : '<span class="no">no edge left</span>'; };
       mnar = `<div class="card" id="mnar-repair"><h3>MNAR-Repair</h3>
         <p>An MNAR edge goes from an incomplete attribute to the missingness mechanism of an incomplete attribute. MNAR-Repair considers only the MNAR edges that start at a non-factorizable attribute. Repairing an attribute, i.e., imputing all its missing values, covers the MNAR edges of the attribute and of its missingness mechanism. MNAR-Repair looks for a set of attributes of minimum total cost that covers all considered edges.</p>
-        <div class="scroll"><table class="repair"><thead><tr><th>Incomplete attribute</th><th>Factorizable</th><th>Considered MNAR edges</th><th>Repair cost</th><th>Repair set</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <div class="repair-top"><figure class="part"><figcaption>${part.every(a => !E.isFactorizable(mg, a)) ? 'Non-factorizable attributes in the m-graph' : 'Attributes of the considered MNAR edges'}</figcaption>${mgraph(mg, { name, hot: edges.map(e => e[0] + '>' + e[1]), only: part })}</figure>
+        <div class="scroll"><table class="repair"><thead><tr><th>Incomplete attribute</th><th>Factorizable</th><th>Considered MNAR edges</th><th>Repair cost</th><th>Selected for repair</th></tr></thead><tbody>${rows}</tbody></table></div></div>
         <div class="stats">
           <div class="stat"><span class="k">Repair set of MNAR-Repair</span><span class="v">${setOf(names(g.C))}</span><span class="d">total cost ${g.total}, ${toMinimum}</span></div>
           <div class="stat"><span class="k">Minimum total cost</span><span class="v">${best.total}</span><span class="d">found by trying every set of attributes</span></div>

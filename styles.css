@@ -185,6 +185,10 @@ table.steps td { vertical-align: top; }
 table.steps td .sub { color: var(--ink-3); font-size: 12px; }
 table.steps tr.outcome td { border-top: 1px solid var(--line-strong); }
 table.repair th { white-space: normal; vertical-align: bottom; }
+.repair-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.repair-top .part { flex: 0 0 148px; margin: 0; }
+.repair-top .part figcaption { font-size: 12px; font-weight: 500; color: var(--ink-3); margin-bottom: 8px; }
+.repair-top .scroll { flex: 1 1 410px; min-width: 0; }
 table.repair input { width: 52px; padding: 4px 8px; }
 table.rel td { font-family: var(--font-mono); font-size: 12.5px; white-space: nowrap; }
 .null { color: var(--hot); font-weight: 500; }
